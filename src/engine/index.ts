@@ -1,0 +1,185 @@
+export { Engine, createEngine, DEFAULT_LOOK_SETTINGS } from './Engine'
+export type { EngineOptions, EngineState, EngineTime, LookSettings } from './Engine'
+
+export { createStore, useStoreSelector } from './core/store'
+export type { Store } from './core/store'
+
+export { createSystemRegistry } from './core/systems'
+export type { System, SystemContext, SystemRegistry } from './core/systems'
+
+export { createInputManager } from './input/inputManager'
+export type {
+  BindingSource,
+  GamepadAxisBinding,
+  GamepadButtonBinding,
+  InputBindings,
+  InputContexts,
+  InputManager,
+  InputManagerOptions,
+  PointerState,
+} from './input/inputManager'
+export { TouchJoystick } from './input/TouchJoystick'
+export type { TouchJoystickProps } from './input/TouchJoystick'
+
+export { createAudioService } from './audio/audio'
+export type { AudioService, AudioVolumes } from './audio/audio'
+
+export { createTweenManager, Easing, playTimeline } from './tween/tween'
+export type {
+  EaseFunction,
+  TimelineStep,
+  TweenHandle,
+  TweenManager,
+  TweenOptions,
+} from './tween/tween'
+
+export { createSceneRegistry } from './scene/scenes'
+export type { SceneDefinition, SceneRegistry } from './scene/scenes'
+
+export { PARTICLE_PRESETS, ParticleEffect } from './fx/particles'
+export type {
+  ParticleBlending,
+  ParticleEffectOptions,
+  ParticlePreset,
+  ParticlePresetName,
+  ParticleRenderer,
+  ParticleRuntime,
+  Vector3Tuple,
+} from './fx/particles'
+export { GpuParticleEffect } from './fx/gpuParticles'
+export { createParticleEffect } from './fx/runtime'
+export type { CreateParticleOptions } from './fx/runtime'
+export { Decal } from './fx/decals'
+export type { DecalOptions } from './fx/decals'
+export { PARTICLE_EMITTER_COMPONENT, ParticleEmitterComponent } from './fx/ParticleEmitter'
+export type { ParticleEmitterHandle, ParticleEmitterProperties } from './fx/ParticleEmitter'
+export { createEffectsService } from './fx/EffectsService'
+export type {
+  BurstOptions,
+  EffectsService,
+  EffectsServiceOptions,
+  HitEffectOptions,
+} from './fx/EffectsService'
+
+export { EngineProvider, useEngine, useEnginePaused } from './EngineProvider'
+export type { EngineProviderProps } from './EngineProvider'
+
+export { EngineCanvas } from './EngineCanvas'
+export type { EngineCanvasProps } from './EngineCanvas'
+
+export { SceneHost } from './SceneHost'
+
+export { PhysicsProvider, usePhysics, usePhysicsQueries } from './physics/PhysicsProvider'
+export type {
+  PhysicsContextValue,
+  PhysicsLayers,
+  PhysicsProviderProps,
+} from './physics/PhysicsProvider'
+
+export { createPhysicsEventBus } from './physics/physicsEvents'
+export type {
+  PhysicsEvent,
+  PhysicsEventBus,
+  PhysicsEventHandler,
+  PhysicsEventType,
+} from './physics/physicsEvents'
+
+export {
+  PhysicsMaterialComponent,
+  type PhysicsMaterialProperties,
+} from './physics/PhysicsMaterial'
+export {
+  getPhysicsMaterial,
+  listPhysicsMaterials,
+  registerPhysicsMaterial,
+} from './physics/materials'
+export type {
+  PhysicsCombineMode,
+  PhysicsMaterialDefinition,
+} from './physics/materials'
+
+export {
+  CHARACTER_CONTROLLER_COMPONENT,
+  CharacterControllerComponent,
+  type CharacterControllerHandle,
+  type CharacterControllerProperties,
+} from './character/CharacterController'
+
+export {
+  RAGDOLL_CONTROLLER_COMPONENT,
+  RagdollControllerComponent,
+  type RagdollControllerHandle,
+  type RagdollControllerProperties,
+} from './character/RagdollController'
+
+export { CameraRig, useCameraRig } from './camera/CameraRig'
+export type { CameraMode, CameraRigApi, CameraRigProps } from './camera/CameraRig'
+export { PointerLockHint } from './camera/PointerLockHint'
+
+export {
+  TRIGGER_VOLUME_COMPONENT,
+  TriggerVolumeComponent,
+  type TriggerEvent,
+  type TriggerEventHandler,
+  type TriggerVolumeHandle,
+  type TriggerVolumeProperties,
+} from './physics/TriggerVolume'
+
+export {
+  MovingPlatformComponent,
+  type MovingPlatformProperties,
+} from './physics/MovingPlatform'
+
+export {
+  ANIMATION_STATE_MACHINE_COMPONENT,
+  AnimationStateMachineComponent,
+  type AnimationStateMachineHandle,
+  type AnimationStateMachineProperties,
+} from './animation/AnimationStateMachine'
+export { createAnimationStateMachine } from './animation/stateMachine'
+export type {
+  AnimationCondition,
+  AnimationEventPayload,
+  AnimationLayer,
+  AnimationParameter,
+  AnimationStateDefinition,
+  AnimationStateEvent,
+  AnimationStateMachineDefinition,
+  AnimationStateMachineRuntime,
+  AnimationTransition,
+  ConditionOperator,
+} from './animation/stateMachine'
+
+export {
+  BONE_ATTACHMENT_COMPONENT,
+  BoneAttachmentComponent,
+  type BoneAttachmentHandle,
+  type BoneAttachmentProperties,
+} from './animation/BoneAttachment'
+export { BoneLookAtComponent, type BoneLookAtProperties } from './animation/BoneLookAt'
+export { TwoBoneIKComponent, type TwoBoneIKProperties } from './animation/TwoBoneIK'
+export { FootIKComponent, type FootIKProperties } from './animation/FootIK'
+export { alignBoneUp, solveTwoBoneIK } from './animation/ik'
+export type { TwoBoneIKResult } from './animation/ik'
+export { BoneTracker, findBone, isDescendant } from './animation/bones'
+
+export { createPhysicsQueries } from './physics/queries'
+export {
+  isWalkableNormal,
+  slopeAngleFromNormal,
+} from './physics/queries'
+export type {
+  GroundCheckOptions,
+  GroundHit,
+  OverlapHit,
+  OverlapOptions,
+  PhysicsQueries,
+  QueryOptions,
+  QueryShape,
+  RaycastHit,
+  RaycastOptions,
+  ShapeCastHit,
+  ShapeCastOptions,
+  Vec3 as PhysicsVec3,
+  Quaternion as PhysicsQuaternion,
+} from './physics/queries'
