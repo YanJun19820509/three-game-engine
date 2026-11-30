@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.DS_Store
+.codegraph
+.trae-html-share-packages
+.screenshots
+.uploads
+.trae
