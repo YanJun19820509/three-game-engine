@@ -7,3 +7,6 @@ dist
 .screenshots
 .uploads
 .trae
+test-results
+playwright-report
+blob-report
