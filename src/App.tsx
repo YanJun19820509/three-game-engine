@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { useGameEvent } from 'react-three-game/viewer'
+import { useEffect, useState } from 'react'
+import { useGameEvent, useSceneComponents } from 'react-three-game/viewer'
 import {
+  CHARACTER_CONTROLLER_COMPONENT,
   CameraRig,
   EngineCanvas,
   EngineProvider,
@@ -8,12 +9,16 @@ import {
   PointerLockHint,
   SceneHost,
   TouchJoystick,
-  useEngine,
-  useStoreSelector,
 } from './engine'
 import { RaycastProbe } from './game/components/RaycastProbe'
 import { EffectDemo } from './game/components/EffectDemo'
-import { engine, physicsDebug } from './game/game'
+import { engine, gameFlow, menuScenes, physicsDebug } from './game/game'
+import { GameUi, useGameFlowState } from './ui/GameUi'
+
+/** 冒烟测试模式：?e2e=1 时挂载只读探针供 Playwright 断言 */
+const e2eMode =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('e2e') === '1'
 
 export default function App() {
   return (
@@ -25,8 +30,10 @@ export default function App() {
             <CameraRig />
             <RaycastProbe />
             <EffectDemo />
+            {e2eMode ? <E2eProbe /> : null}
           </PhysicsProvider>
         </EngineCanvas>
+        <GameUi flow={gameFlow} scenes={menuScenes} />
         <Hud />
         <PointerLockHint />
         <TouchJoystick />
@@ -36,10 +43,17 @@ export default function App() {
 }
 
 function Hud() {
-  const engine = useEngine()
-  const paused = useStoreSelector(engine.store, (state) => state.paused)
+  const flowState = useGameFlowState(gameFlow)
   const [checkpoint, setCheckpoint] = useState(false)
   useGameEvent('checkpoint:enter', () => setCheckpoint(true))
+
+  // 回到主菜单时重置演示状态，避免重新开始时残留
+  useEffect(() => {
+    if (flowState === 'boot') setCheckpoint(false)
+  }, [flowState])
+
+  if (flowState !== 'play' && flowState !== 'pause') return null
+  const paused = flowState === 'pause'
 
   return (
     <div className="hud">
@@ -70,4 +84,30 @@ function Hud() {
       </ul>
     </div>
   )
+}
+
+/** 冒烟测试探针：仅在 ?e2e=1 时把只读状态快照挂到 window.__gameTest */
+function E2eProbe() {
+  const characters = useSceneComponents(CHARACTER_CONTROLLER_COMPONENT)
+  const character = characters[0]?.value ?? null
+
+  useEffect(() => {
+    const target = window as unknown as { __gameTest?: unknown }
+    target.__gameTest = {
+      get state() {
+        return gameFlow.state
+      },
+      get position() {
+        return character?.position ?? null
+      },
+      get grounded() {
+        return character?.grounded ?? false
+      },
+    }
+    return () => {
+      delete target.__gameTest
+    }
+  }, [character])
+
+  return null
 }

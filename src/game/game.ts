@@ -13,8 +13,14 @@ import '../engine/physics/MovingPlatform'
 import '../engine/fx/ParticleEmitter'
 import './components/SpinComponent'
 import './components/BoneDemo'
-import { createEngine, createEffectsService, registerPhysicsMaterial } from '../engine'
+import {
+  createEngine,
+  createEffectsService,
+  createGameFlow,
+  registerPhysicsMaterial,
+} from '../engine'
 import { mainScene } from './scenes/mainScene'
+import { characterScene } from './scenes/characterScene'
 import { createPauseSystem } from './systems/pauseSystem'
 
 registerComponent(CrashcatPhysicsComponent)
@@ -35,7 +41,6 @@ export const physicsDebug =
 /** 游戏入口：集中注册扩展组件、场景与系统。 */
 export const engine = createEngine({
   fixedStep: 1 / 60,
-  sceneId: 'main',
   bindings: {
     pause: ['Escape', { button: 9 }],
     moveForward: ['KeyW', 'ArrowUp', { axis: 1, direction: -1 }],
@@ -52,7 +57,21 @@ export const engine = createEngine({
 })
 
 engine.scenes.register({ id: 'main', name: '示例场景', prefab: mainScene })
-engine.addSystem(createPauseSystem())
+
+/** 角色验收场景：同时作为主菜单入口，避免 id 与名称两处维护 */
+const characterSceneEntry = {
+  id: 'character',
+  name: '角色验收场景',
+  prefab: characterScene,
+}
+engine.scenes.register(characterSceneEntry)
+
+/** 主菜单中除默认场景外的可选入口 */
+export const menuScenes = [{ id: characterSceneEntry.id, label: characterSceneEntry.name }]
+
+/** 游戏流程（G-20）：由 App 挂载时启动 Boot → Loading → Play，Esc 暂停/继续 */
+export const gameFlow = createGameFlow(engine, { sceneId: 'main' })
+engine.addSystem(createPauseSystem(gameFlow))
 
 /** 命令式特效服务：粒子爆发与贴花（G-13） */
 export const fx = createEffectsService(engine)

@@ -2,7 +2,7 @@ import type { GameObject, Prefab } from 'react-three-game/core'
 
 type PhysicsType = 'fixed' | 'dynamic' | 'kinematicPosition' | 'kinematicVelocity'
 
-function block(
+export function block(
   id: string,
   position: [number, number, number],
   size: [number, number, number],
