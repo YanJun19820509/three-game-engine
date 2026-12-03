@@ -183,3 +183,9 @@ export type {
   Vec3 as PhysicsVec3,
   Quaternion as PhysicsQuaternion,
 } from './physics/queries'
+
+export { createGameFlow } from './flow/gameFlow'
+export type { GameFlow, GameFlowOptions, GameFlowState } from './flow/gameFlow'
+
+export { createEntityPool, EntityPoolError } from './pool/entityPool'
+export type { EntityHandle, EntityKindDefinition, EntityPool } from './pool/entityPool'

@@ -15,6 +15,7 @@ import {
 import { createAudioService, type AudioService } from './audio/audio'
 import { createSceneRegistry, type SceneRegistry } from './scene/scenes'
 import { createTweenManager, type TweenManager } from './tween/tween'
+import { createEntityPool, type EntityPool } from './pool/entityPool'
 
 /** 鼠标视角设置（G-04），由相机系统消费 */
 export interface LookSettings {
@@ -85,6 +86,8 @@ export class Engine {
   readonly audio: AudioService = createAudioService()
   readonly scenes: SceneRegistry = createSceneRegistry()
   readonly tweens: TweenManager = createTweenManager()
+  /** 动态实体对象池（G-21）；切换场景时自动清空 */
+  readonly pool: EntityPool = createEntityPool()
   readonly time: EngineTime
   private readonly fixedStep: number
   private readonly maxSubSteps: number
@@ -111,6 +114,15 @@ export class Engine {
       deadzone: options.gamepadDeadzone,
       contexts: options.inputContexts,
       context: options.inputContext,
+    })
+
+    // 任何 sceneId 变化（含直接改 store）都清空池，避免跨场景残留
+    let lastSceneId = this.state.sceneId
+    this.store.subscribe(() => {
+      const sceneId = this.store.getState().sceneId
+      if (sceneId === lastSceneId) return
+      lastSceneId = sceneId
+      this.pool.clear()
     })
   }
 
