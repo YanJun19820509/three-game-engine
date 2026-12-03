@@ -94,7 +94,7 @@
 | ID | 能力 | 0.0.115 现状 | 缺口带来的痛点 | 建议实现 | 优先级 |
 | --- | --- | --- | --- | --- | --- |
 | G-20 | 游戏状态机（Boot/Menu/Loading/Play/Pause/GameOver）+ 过场 | 本引擎只有 `paused` 与场景 id | 流程散落在 React 组件里 | `GameFlow` 状态机 + 场景切换集成；现成 `xstate`（状态可序列化，便于存档与调试） | **P0** |
-| G-21 | 实体生命周期与对象池（生成、回收、跨场景清理） | PrefabInstance 有加载/卸载，对象池无 | 弹幕/敌人频繁生成时 GC 抖动 | PoolSystem + 生成句柄；通用资源池用 `generic-pool` | P1 |
+| G-21 | 实体生命周期与对象池（生成、回收、跨场景清理） | PrefabInstance 有加载/卸载，对象池无 | 弹幕/敌人频繁生成时 GC 抖动 | ✅ 已实现：`engine.pool`（`registerKind` / `spawn` / `release` / `clear`、槽位复用、句柄失效检测、场景切换自动清空）；刷怪器见 G-19 | P1 |
 | G-22 | 存档/读档（文档状态与运行时状态分离、自动存档、版本迁移） | 无 | 上线前必须补，且难 retrofit | 序列化注册表 + schema 版本；存储用 `localforage`（或 `idb-keyval`），校验用 `zod` | P1 |
 | G-23 | 设置持久化（画质、音量、按键、语言） | 无（音频有音量 API） | 每个项目写一遍 localStorage | SettingsService；直接用 `zustand` persist 中间件落地 localStorage/IndexedDB | P1 |
 | G-24 | 交互系统（可交互物、提示、按键触发、拾取/打开） | 有 pointer 事件，无交互规则 | 点击式玩法重复实现 | Interactable 组件 + 射线检测；drei `raycast`/`useCursor`，复杂网格用 `three-mesh-bvh` | P1 |
