@@ -87,7 +87,7 @@
 | G-16 | NavMesh 生成、寻路、路径跟随、避障 | 无 | 任何带敌人的 3D 游戏都需要 | `recast-navigation-js` + `@recast-navigation/three` 封装 + 组件；轻量场景可用 `three-pathfinding` | P1 |
 | G-17 | AI 行为框架：状态机/行为树、巡逻/追击/攻击/脱战 | 无（killbox demo 为应用层） | 每种敌人重复写逻辑 | 行为树运行时 + 可编辑节点数据；现成 `yuka`（状态机/转向/感知）、`behavior3js`（行为树） | P1 |
 | G-18 | 感知系统：视野锥、射线视线、听觉、仇恨值 | 无（G-06 查询是前置） | AI 无法发现玩家 | 感知组件（依赖查询 API）；`yuka` `Vision` 可直接复用（视野锥 + 障碍遮挡） | P2 |
-| G-19 | 刷怪/波次/生成表（含对象池配合） | 无 | 关卡节奏需手写 | Spawner 系统 + 数据表；对象池可基于 `generic-pool`（游戏实体建议专用轻量池） | P1 |
+| G-19 | 刷怪/波次/生成表（含对象池配合） | 无（已补齐） | 关卡节奏需手写 | ✅ 已实现：`createWaveSpawner`（数据表驱动波次：条目间隔、存活统计、清波自动进下一波、关卡完成事件、随时结束；生成/回收全走 `engine.pool`，切场景自动重置） | P1 |
 
 ### E. 游戏框架
 
@@ -95,9 +95,9 @@
 | --- | --- | --- | --- | --- | --- |
 | G-20 | 游戏状态机（Boot/Menu/Loading/Play/Pause/GameOver）+ 过场 | 本引擎只有 `paused` 与场景 id | 流程散落在 React 组件里 | `GameFlow` 状态机 + 场景切换集成；现成 `xstate`（状态可序列化，便于存档与调试） | **P0** |
 | G-21 | 实体生命周期与对象池（生成、回收、跨场景清理） | PrefabInstance 有加载/卸载，对象池无 | 弹幕/敌人频繁生成时 GC 抖动 | ✅ 已实现：`engine.pool`（`registerKind` / `spawn` / `release` / `clear`、槽位复用、句柄失效检测、场景切换自动清空）；刷怪器见 G-19 | P1 |
-| G-22 | 存档/读档（文档状态与运行时状态分离、自动存档、版本迁移） | 无 | 上线前必须补，且难 retrofit | 序列化注册表 + schema 版本；存储用 `localforage`（或 `idb-keyval`），校验用 `zod` | P1 |
-| G-23 | 设置持久化（画质、音量、按键、语言） | 无（音频有音量 API） | 每个项目写一遍 localStorage | SettingsService；直接用 `zustand` persist 中间件落地 localStorage/IndexedDB | P1 |
-| G-24 | 交互系统（可交互物、提示、按键触发、拾取/打开） | 有 pointer 事件，无交互规则 | 点击式玩法重复实现 | Interactable 组件 + 射线检测；drei `raycast`/`useCursor`，复杂网格用 `three-mesh-bvh` | P1 |
+| G-22 | 存档/读档（文档状态与运行时状态分离、自动存档、版本迁移） | 无 | 上线前必须补，且难 retrofit | ✅ 已实现：`createSaveSystem`（版本字段 + 迁移链 + 损坏/不兼容提示 + 读档失败回滚；存档含 sceneId、活跃实体、应用层状态；暂停菜单存档/读档，玩家位置经 `CharacterController.teleport` 恢复）；遗留：自动存档、异步存储（localforage/IndexedDB）、zod 校验 | P1 |
+| G-23 | 设置持久化（画质、音量、按键、语言） | 无（音频有音量 API） | 每个项目写一遍 localStorage | ✅ 已实现：`createSettingsService`（四类设置即时生效 + 单键分区存储 + 分区级容错）+ 暂停菜单设置面板 + 极简中英文字典；画质映射到阴影开关与像素比 | P1 |
+| G-24 | 交互系统（可交互物、提示、按键触发、拾取/打开） | 有 pointer 事件，无交互规则 | 点击式玩法重复实现 | ✅ 已实现：`createInteractionService`（准星射线、提示、按键触发、可交互/不可交互区分）+ `Interactable` 组件（事件/拾取隐藏/开门补间）+ `InteractionPrompt` HUD；非物理网格用 `three-mesh-bvh` 加速拾取；暂停与 UI 上下文自动禁用 | P1 |
 | G-25 | 对话/任务/剧情（分支、条件、奖励） | 无（point&click demo 为应用层） | 叙事型项目成本高 | 数据驱动对话/任务运行时；对话脚本用 `inkjs`（Ink 剧本编译产物） | P2 |
 | G-26 | 属性/伤害/战斗结算/掉落 | 无 | 战斗玩法需从零搭建 | Stats + DamagePipeline + LootTable | P1 |
 | G-27 | 数据表与热更新（关卡、敌人、道具配置） | 场景文档可 JSON 化，但无数据表体系 | 数值调整需改代码 | JSON 表 + 校验 + 覆盖机制；校验用 `zod` 或 `ajv` | P2 |
@@ -172,9 +172,9 @@
 ### M2 玩法框架（P1：G-19、G-21 ~ G-24、G-32 ~ G-35）
 
 交付物：
-1. 对象池 + Spawner/波次生成
-2. 存档/读档 + 设置持久化 + schema 版本迁移
-3. 交互系统（射线交互、提示、按键触发）
+1. ✅ 对象池 + Spawner/波次生成（G-19 / G-21）
+2. ✅ 存档/读档 + 设置持久化 + schema 版本迁移
+3. ✅ 交互系统（射线交互、提示、按键触发）
 4. 加载流水线与加载页
 5. BGM 导演（淡化/切换）+ 音效池
 6. 调试面板（性能、时间缩放、实体统计）
@@ -266,7 +266,7 @@
 
 - [x] `src/engine/physics/PhysicsProvider.tsx`：crashcat 世界封装（复用官方运行时步进 + 暂停冻结）
 - [x] `src/engine/physics/queries.ts`：raycast / shapeCast / overlap / `groundCheck` 地面坡度检测
-- [ ] 非物理网格拾取：无碰撞体的渲染网格改用 `three-mesh-bvh`（转入 G-24 交互系统）
+- [x] 非物理网格拾取：无碰撞体的渲染网格改用 `three-mesh-bvh`（转入 G-24 交互系统）
 - [x] 物理调试线框：复用 crashcat `debugRenderer`（`?physicsDebug=1`）
 - [x] 物理事件总线：collision / sensor 事件归一化到引擎层（`physicsEvents.ts`）
 - [x] 命名物理材质：`registerPhysicsMaterial` + `PhysicsMaterial` 组件
