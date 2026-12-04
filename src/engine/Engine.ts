@@ -14,6 +14,7 @@ import {
 } from './input/inputManager'
 import { createAudioService, type AudioService } from './audio/audio'
 import { createSceneRegistry, type SceneRegistry } from './scene/scenes'
+import { createSceneLoadGate, type SceneLoadGate } from './scene/sceneLoadGate'
 import { createTweenManager, type TweenManager } from './tween/tween'
 import { createEntityPool, type EntityPool } from './pool/entityPool'
 
@@ -56,6 +57,19 @@ export interface EngineTime {
   fixedStep: number
 }
 
+export interface EngineMetrics {
+  /** 最近一帧原始间隔（毫秒） */
+  frameMs: number
+  /** 由最近一帧间隔换算的 FPS，间隔为 0 时记 0 */
+  fps: number
+  /** 上一帧各系统 update 耗时（毫秒），键为 system.name */
+  systemMs: Record<string, number>
+  /** 绘制调用数，由渲染层每帧写入 */
+  drawCalls: number
+  /** 物理刚体数，由物理层采样写入 */
+  bodyCount: number
+}
+
 export interface EngineOptions {
   /** 物理/确定性逻辑的固定步长，默认 1/60 */
   fixedStep?: number
@@ -85,10 +99,20 @@ export class Engine {
   readonly input: InputManager
   readonly audio: AudioService = createAudioService()
   readonly scenes: SceneRegistry = createSceneRegistry()
+  /** 场景加载门（#13）：把画布内 PrefabInstance 的阶段桥接给加载流水线 */
+  readonly sceneLoad: SceneLoadGate = createSceneLoadGate()
   readonly tweens: TweenManager = createTweenManager()
   /** 动态实体对象池（G-21）；切换场景时自动清空 */
   readonly pool: EntityPool = createEntityPool()
   readonly time: EngineTime
+  /** 调试指标（#12）：供调试面板读取，面板按低频快照，不逐帧进 React 树 */
+  readonly metrics: EngineMetrics = {
+    frameMs: 0,
+    fps: 0,
+    systemMs: {},
+    drawCalls: 0,
+    bodyCount: 0,
+  }
   private readonly fixedStep: number
   private readonly maxSubSteps: number
   private accumulator = 0
@@ -183,10 +207,16 @@ export class Engine {
     const { paused, timeScale } = this.state
     const delta = Math.min(Math.max(rawDelta, 0), MAX_FRAME_DELTA)
     const scaledDelta = paused ? 0 : delta * timeScale
+    const frameInterval = Math.max(rawDelta, 0)
 
     this.time.delta = delta
     this.time.scaledDelta = scaledDelta
     this.time.frame += 1
+    // 指标用未钳制的原始间隔，长卡顿时才能反映真实帧率
+    this.metrics.frameMs = frameInterval * 1000
+    this.metrics.fps = frameInterval > 0 ? 1 / frameInterval : 0
+    // 每帧重置系统耗时，暂停后不再显示上一帧的过期数据
+    this.metrics.systemMs = {}
 
     // 补间按帧推进，自动受暂停与 timeScale 影响
     this.tweens.update(scaledDelta)
@@ -254,7 +284,11 @@ export class Engine {
         elapsed: this.time.elapsed,
         frame,
       }
+      const start = performance.now()
       system.update(context)
+      // 固定步系统一帧可能跑多次，这里累加成帧总耗时
+      this.metrics.systemMs[system.name] =
+        (this.metrics.systemMs[system.name] ?? 0) + (performance.now() - start)
     }
   }
 }

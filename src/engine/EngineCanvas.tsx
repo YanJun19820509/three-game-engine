@@ -18,6 +18,10 @@ export function EngineCanvas({ children, ...props }: EngineCanvasProps) {
 
 function EngineRuntime({ children }: { children?: ReactNode }) {
   const engine = useEngine()
-  useFrame((frame, delta) => engine.update(delta, frame))
+  useFrame((frame, delta) => {
+    engine.update(delta, frame)
+    // 读取上一帧的绘制调用数（R3F 在本回调之后才真正渲染）
+    engine.metrics.drawCalls = frame.gl.info.render.calls
+  })
   return <>{children}</>
 }
