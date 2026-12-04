@@ -5,6 +5,8 @@ import {
   CameraRig,
   EngineCanvas,
   EngineProvider,
+  InteractionPrompt,
+  InteractionProvider,
   PhysicsProvider,
   PointerLockHint,
   SceneHost,
@@ -12,7 +14,9 @@ import {
 } from './engine'
 import { RaycastProbe } from './game/components/RaycastProbe'
 import { EffectDemo } from './game/components/EffectDemo'
-import { engine, gameFlow, menuScenes, physicsDebug } from './game/game'
+import { PlayerSaveBridge } from './game/components/PlayerSaveBridge'
+import { QualityApplicator } from './game/components/QualityApplicator'
+import { engine, gameFlow, interaction, menuScenes, physicsDebug, save, settings } from './game/game'
 import { GameUi, useGameFlowState } from './ui/GameUi'
 
 /** 冒烟测试模式：?e2e=1 时挂载只读探针供 Playwright 断言 */
@@ -23,21 +27,32 @@ const e2eMode =
 export default function App() {
   return (
     <EngineProvider engine={engine}>
-      <div className="app">
-        <EngineCanvas camera={{ position: [10, 8, 14], fov: 45 }}>
-          <PhysicsProvider debug={physicsDebug}>
-            <SceneHost />
-            <CameraRig />
-            <RaycastProbe />
-            <EffectDemo />
-            {e2eMode ? <E2eProbe /> : null}
-          </PhysicsProvider>
-        </EngineCanvas>
-        <GameUi flow={gameFlow} scenes={menuScenes} />
-        <Hud />
-        <PointerLockHint />
-        <TouchJoystick />
-      </div>
+      <InteractionProvider service={interaction}>
+        <div className="app">
+          <EngineCanvas camera={{ position: [10, 8, 14], fov: 45 }}>
+            <PhysicsProvider debug={physicsDebug}>
+              <SceneHost />
+              <CameraRig />
+              <QualityApplicator />
+              <PlayerSaveBridge />
+              <RaycastProbe />
+              <EffectDemo />
+              {e2eMode ? <E2eProbe /> : null}
+            </PhysicsProvider>
+          </EngineCanvas>
+          <GameUi
+            flow={gameFlow}
+            scenes={menuScenes}
+            onSave={save.save}
+            onLoad={save.load}
+            settings={settings}
+          />
+          <Hud />
+          <InteractionPrompt />
+          <PointerLockHint />
+          <TouchJoystick />
+        </div>
+      </InteractionProvider>
     </EngineProvider>
   )
 }
