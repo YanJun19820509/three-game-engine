@@ -91,6 +91,22 @@ describe('EntityPool', () => {
     expect(created).toBe(1)
   })
 
+  it('activeHandles 按生成顺序返回活跃句柄，回收与清空后移除', () => {
+    const pool = createEntityPool()
+    pool.registerKind('enemy', { create: () => ({}) })
+    pool.registerKind('coin', { create: () => ({}) })
+
+    const first = pool.spawn('enemy')
+    const second = pool.spawn('coin')
+    expect(pool.activeHandles()).toEqual([first, second])
+
+    pool.release(first)
+    expect(pool.activeHandles()).toEqual([second])
+
+    pool.clear()
+    expect(pool.activeHandles()).toEqual([])
+  })
+
   it('dispose 抛错时仍清空全部槽位，并抛出第一个错误', () => {
     const pool = createEntityPool()
     let disposed = 0

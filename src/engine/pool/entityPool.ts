@@ -41,6 +41,8 @@ export interface EntityPool {
   release(handle: EntityHandle): void
   /** 清空所有槽位并释放全部实体（引擎切换场景时自动调用） */
   clear(): void
+  /** 当前全部活跃实体的句柄（按生成顺序），用于存档等快照场景 */
+  activeHandles(): readonly EntityHandle[]
   /** 当前活跃实体数 */
   readonly activeCount: number
   /** 已创建的槽位总数（活跃 + 空闲） */
@@ -63,8 +65,9 @@ interface KindState {
 export function createEntityPool(): EntityPool {
   const kinds = new Map<string, KindState>()
   const slotsById = new Map<number, Slot>()
+  /** 活跃句柄，按生成顺序保存，供存档快照与计数使用 */
+  const active = new Set<EntityHandle>()
   let nextId = 1
-  let activeCount = 0
   let totalCount = 0
 
   const pool: EntityPool = {
@@ -124,7 +127,7 @@ export function createEntityPool(): EntityPool {
       }
 
       current.handle = handle
-      activeCount += 1
+      active.add(handle)
       return handle
     },
 
@@ -136,12 +139,13 @@ export function createEntityPool(): EntityPool {
         )
       }
       slot.handle = null
+      active.delete(handle)
       kinds.get(slot.kind)?.free.push(slot)
-      activeCount -= 1
     },
 
     clear() {
       const failures: unknown[] = []
+      active.clear()
       for (const slot of slotsById.values()) {
         slot.handle = null
         try {
@@ -154,18 +158,21 @@ export function createEntityPool(): EntityPool {
         state.free.length = 0
       }
       slotsById.clear()
-      activeCount = 0
       totalCount = 0
       // 单个 dispose 失败不阻断其余实体释放，最后再抛出第一个错误
       if (failures.length > 0) throw failures[0]
     },
 
     get activeCount() {
-      return activeCount
+      return active.size
     },
 
     get totalCount() {
       return totalCount
+    },
+
+    activeHandles() {
+      return [...active]
     },
   }
 

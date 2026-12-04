@@ -45,6 +45,8 @@ export interface CharacterControllerHandle {
   readonly grounded: boolean
   /** 物理世界中的角色刚体 id（用于查询排除），尚未就绪时为 null */
   readonly bodyId: number | null
+  /** 传送角色到指定位置（读档恢复等）；角色或物理尚未就绪时返回 false */
+  teleport(position: readonly [number, number, number], yaw?: number): boolean
 }
 
 export const CHARACTER_CONTROLLER_COMPONENT =
@@ -121,6 +123,9 @@ function CharacterControllerView({
   const coyoteRef = useRef(0)
   const jumpBufferRef = useRef(0)
   const accumulatorRef = useRef(0)
+  /** 供传送等命令式操作读取最新物理 api（不把 api 放进 handle 依赖） */
+  const apiRef = useRef(api)
+  apiRef.current = api
 
   const handle = useMemo<CharacterControllerHandle>(
     () => ({
@@ -137,6 +142,16 @@ function CharacterControllerView({
       },
       get bodyId() {
         return innerBodyIdRef.current
+      },
+      teleport(position, yaw) {
+        const character = characterRef.current
+        const physics = apiRef.current
+        if (!character || !physics) return false
+        kcc.setPosition(physics.world, character, [position[0], position[1], position[2]])
+        velocityRef.current = [0, 0, 0]
+        groundedRef.current = false
+        if (yaw !== undefined) yawRef.current = yaw
+        return true
       },
     }),
     [],

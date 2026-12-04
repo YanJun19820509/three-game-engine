@@ -189,3 +189,61 @@ export type { GameFlow, GameFlowOptions, GameFlowState } from './flow/gameFlow'
 
 export { createEntityPool, EntityPoolError } from './pool/entityPool'
 export type { EntityHandle, EntityKindDefinition, EntityPool } from './pool/entityPool'
+
+export { createWaveSpawner } from './spawn/waveSpawner'
+export type {
+  SpawnContext,
+  SpawnEntry,
+  WaveDefinition,
+  WaveEvent,
+  WaveEventHandler,
+  WaveEventType,
+  WaveSpawner,
+  WaveSpawnerOptions,
+  WaveSpawnerState,
+  WaveTable,
+} from './spawn/waveSpawner'
+
+export { createSettingsService } from './settings/settingsService'
+export type {
+  GameSettings,
+  LanguageCode,
+  QualityLevel,
+  SettingsService,
+  SettingsServiceOptions,
+  SettingsStorage,
+  VolumeChannel,
+  VolumeSettings,
+} from './settings/settingsService'
+
+export { createSaveSystem } from './save/saveSystem'
+export type {
+  SaveFailureReason,
+  SaveMigration,
+  SaveResult,
+  SaveSnapshot,
+  SaveStorage,
+  SaveSystem,
+  SaveSystemOptions,
+} from './save/saveSystem'
+
+export { createInteractionService } from './interaction/interactionService'
+export type {
+  InteractionHit,
+  InteractionListener,
+  InteractionService,
+  InteractionServiceOptions,
+  InteractionTarget,
+} from './interaction/interactionService'
+
+export { InteractionProvider, useInteraction } from './interaction/InteractionProvider'
+export type { InteractionProviderProps } from './interaction/InteractionProvider'
+
+export {
+  INTERACTABLE_COMPONENT,
+  InteractableComponent,
+  type InteractableHandle,
+  type InteractableProperties,
+} from './interaction/Interactable'
+
+export { InteractionPrompt } from './interaction/InteractionPrompt'
