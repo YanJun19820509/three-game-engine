@@ -1,5 +1,11 @@
 export { Engine, createEngine, DEFAULT_LOOK_SETTINGS } from './Engine'
-export type { EngineOptions, EngineState, EngineTime, LookSettings } from './Engine'
+export type {
+  EngineMetrics,
+  EngineOptions,
+  EngineState,
+  EngineTime,
+  LookSettings,
+} from './Engine'
 
 export { createStore, useStoreSelector } from './core/store'
 export type { Store } from './core/store'
@@ -24,6 +30,37 @@ export type { TouchJoystickProps } from './input/TouchJoystick'
 export { createAudioService } from './audio/audio'
 export type { AudioService, AudioVolumes } from './audio/audio'
 
+export { createMusicDirector, engineSceneSource } from './audio/musicDirector'
+export type {
+  MusicAudio,
+  MusicDirector,
+  MusicDirectorOptions,
+  MusicSceneSource,
+} from './audio/musicDirector'
+
+export { createSfxPool } from './audio/sfxPool'
+export type {
+  SfxAudio,
+  SfxDefinition,
+  SfxPlayOptions,
+  SfxPool,
+  SfxPoolOptions,
+} from './audio/sfxPool'
+
+export { computeDamage, createAttributes } from './combat/attributes'
+export type { Attributes, AttributesConfig, DamageResult } from './combat/attributes'
+
+export { createCombatService } from './combat/combat'
+export type { CombatHitEvent, CombatService, CombatStrikeOptions } from './combat/combat'
+
+export { rollDrops } from './combat/drops'
+export type { DropEntry, DropStack } from './combat/drops'
+
+export { createDamageFeed } from './combat/damageFeed'
+export type { DamageFeed, DamageFeedOptions, ScreenDamage } from './combat/damageFeed'
+
+export { DamageNumberBridge } from './combat/DamageNumberBridge'
+
 export { createTweenManager, Easing, playTimeline } from './tween/tween'
 export type {
   EaseFunction,
@@ -35,6 +72,9 @@ export type {
 
 export { createSceneRegistry } from './scene/scenes'
 export type { SceneDefinition, SceneRegistry } from './scene/scenes'
+
+export { createSceneLoadGate } from './scene/sceneLoadGate'
+export type { SceneLoadGate, SceneLoadPhase, SceneLoadState } from './scene/sceneLoadGate'
 
 export { PARTICLE_PRESETS, ParticleEffect } from './fx/particles'
 export type {
@@ -68,6 +108,8 @@ export { EngineCanvas } from './EngineCanvas'
 export type { EngineCanvasProps } from './EngineCanvas'
 
 export { SceneHost } from './SceneHost'
+
+export { PhysicsMetrics } from './debug/PhysicsMetrics'
 
 export { PhysicsProvider, usePhysics, usePhysicsQueries } from './physics/PhysicsProvider'
 export type {
@@ -186,6 +228,14 @@ export type {
 
 export { createGameFlow } from './flow/gameFlow'
 export type { GameFlow, GameFlowOptions, GameFlowState } from './flow/gameFlow'
+
+export { createLoadingPipeline } from './flow/loadingPipeline'
+export type {
+  LoadingPipeline,
+  LoadingStage,
+  LoadingState,
+  LoadingStatus,
+} from './flow/loadingPipeline'
 
 export { createEntityPool, EntityPoolError } from './pool/entityPool'
 export type { EntityHandle, EntityKindDefinition, EntityPool } from './pool/entityPool'

@@ -3,12 +3,14 @@ import { useGameEvent, useSceneComponents } from 'react-three-game/viewer'
 import {
   CHARACTER_CONTROLLER_COMPONENT,
   CameraRig,
+  DamageNumberBridge,
   EngineCanvas,
   EngineProvider,
   InteractionPrompt,
   InteractionProvider,
   PhysicsProvider,
   PointerLockHint,
+  PhysicsMetrics,
   SceneHost,
   TouchJoystick,
 } from './engine'
@@ -16,8 +18,10 @@ import { RaycastProbe } from './game/components/RaycastProbe'
 import { EffectDemo } from './game/components/EffectDemo'
 import { PlayerSaveBridge } from './game/components/PlayerSaveBridge'
 import { QualityApplicator } from './game/components/QualityApplicator'
-import { engine, gameFlow, interaction, menuScenes, physicsDebug, save, settings } from './game/game'
+import { engine, gameFlow, interaction, menuScenes, physicsDebug, save, settings, debugMode, combat, damageFeed } from './game/game'
 import { GameUi, useGameFlowState } from './ui/GameUi'
+import { DebugPanel } from './ui/DebugPanel'
+import { DamageNumbers } from './ui/DamageNumbers'
 
 /** 冒烟测试模式：?e2e=1 时挂载只读探针供 Playwright 断言 */
 const e2eMode =
@@ -38,6 +42,8 @@ export default function App() {
               <RaycastProbe />
               <EffectDemo />
               {e2eMode ? <E2eProbe /> : null}
+              {debugMode ? <PhysicsMetrics engine={engine} /> : null}
+              <DamageNumberBridge combat={combat} feed={damageFeed} />
             </PhysicsProvider>
           </EngineCanvas>
           <GameUi
@@ -51,6 +57,8 @@ export default function App() {
           <InteractionPrompt />
           <PointerLockHint />
           <TouchJoystick />
+          {debugMode ? <DebugPanel engine={engine} /> : null}
+          <DamageNumbers feed={damageFeed} />
         </div>
       </InteractionProvider>
     </EngineProvider>

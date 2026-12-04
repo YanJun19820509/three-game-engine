@@ -108,6 +108,21 @@ body,
   color: #fb923c;
 }
 
+.loading-bar {
+  margin: 18px 0 0;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(148 163 184 / 25%);
+}
+
+.loading-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #4ade80);
+  transition: width 120ms linear;
+}
+
 .hud {
   position: absolute;
   z-index: 10;
@@ -121,6 +136,91 @@ body,
   backdrop-filter: blur(8px);
   pointer-events: none;
   max-width: 340px;
+}
+
+.debug-panel {
+  position: absolute;
+  z-index: 20;
+  top: 24px;
+  right: 24px;
+  width: 240px;
+  padding: 14px 16px;
+  border: 1px solid rgb(148 163 184 / 25%);
+  border-radius: 12px;
+  background: rgb(15 23 42 / 92%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.debug-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.debug-timescale {
+  display: block;
+  margin-top: 10px;
+}
+
+.debug-timescale input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.debug-systems {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debug-systems li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.damage-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.damage-number {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+  text-shadow: 0 2px 6px rgb(15 23 42 / 80%);
+  animation: damage-float 900ms ease-out forwards;
+}
+
+.damage-number.is-kill {
+  font-size: 26px;
+  color: #fb923c;
+}
+
+@keyframes damage-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -35%) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -140%) scale(1);
+  }
 }
 
 /* 不支持 backdrop-filter 时提高不透明度，保证文字可读 */
