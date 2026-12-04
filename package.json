@@ -19,6 +19,7 @@
     "react-dom": "^19.3.1",
     "react-three-game": "^0.0.115",
     "three": "^0.187.0",
+    "three-mesh-bvh": "^0.8.3",
     "three-text": "^0.6.5"
   },
   "devDependencies": {
