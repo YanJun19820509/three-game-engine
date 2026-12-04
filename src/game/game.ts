@@ -11,13 +11,18 @@ import '../engine/physics/PhysicsMaterial'
 import '../engine/physics/TriggerVolume'
 import '../engine/physics/MovingPlatform'
 import '../engine/fx/ParticleEmitter'
+import '../engine/interaction/Interactable'
 import './components/SpinComponent'
 import './components/BoneDemo'
 import {
   createEngine,
   createEffectsService,
   createGameFlow,
+  createInteractionService,
+  createSaveSystem,
+  createSettingsService,
   registerPhysicsMaterial,
+  type QualityLevel,
 } from '../engine'
 import { mainScene } from './scenes/mainScene'
 import { characterScene } from './scenes/characterScene'
@@ -73,5 +78,69 @@ export const menuScenes = [{ id: characterSceneEntry.id, label: characterSceneEn
 export const gameFlow = createGameFlow(engine, { sceneId: 'main' })
 engine.addSystem(createPauseSystem(gameFlow))
 
+/** 玩家位置存档适配器：无 React 时拿不到角色句柄，由画布内的 PlayerSaveBridge 注册 */
+export interface PlayerSaveAdapter {
+  capture(): Record<string, unknown> | null
+  restore(state: Record<string, unknown>): void
+}
+
+let playerAdapter: PlayerSaveAdapter | null = null
+
+/** 注册 / 清空玩家存档适配器（传 null 表示当前没有可用角色） */
+export function registerPlayerSaveAdapter(adapter: PlayerSaveAdapter | null) {
+  playerAdapter = adapter
+}
+
+/** 存档系统（issue #8）：版本 1，录制玩家位置 */
+export const save = createSaveSystem(engine, {
+  version: 1,
+  capture: () => ({
+    // 适配器未就绪（无角色句柄）时记录 null，读档时保持当前进度
+    player: playerAdapter?.capture() ?? null,
+  }),
+  restore: (state) => {
+    if (!state.player) return
+    // 存档里有玩家位置却没有适配器时必须报错，避免"读档成功但位置没恢复"
+    if (!playerAdapter) throw new Error('角色尚未就绪，无法恢复玩家位置')
+    playerAdapter.restore(state.player as Record<string, unknown>)
+  },
+})
+
+/** 画质适配器：渲染层就绪后才能修改 shadowMap 与像素比 */
+type QualityAdapter = (level: QualityLevel) => void
+
+let qualityAdapter: QualityAdapter | null = null
+/** 适配器注册前恢复出的画质，注册时补应用一次 */
+let pendingQuality: QualityLevel | null = null
+
+/** 注册 / 清空画质适配器（传 null 表示画布已卸载） */
+export function registerQualityAdapter(adapter: QualityAdapter | null) {
+  qualityAdapter = adapter
+  if (!adapter || pendingQuality === null) return
+  const level = pendingQuality
+  pendingQuality = null
+  adapter(level)
+}
+
+/** 设置服务（G-23）：画质、音量、按键、语言统一持久化 */
+export const settings = createSettingsService({
+  audio: engine.audio,
+  input: engine.input,
+  onQualityChange: (level) => {
+    // 画布未挂载时先记下，等 QualityApplicator 注册后补应用
+    if (qualityAdapter) qualityAdapter(level)
+    else pendingQuality = level
+  },
+  onLanguageChange: (language) => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
+    }
+  },
+})
+
 /** 命令式特效服务：粒子爆发与贴花（G-13） */
 export const fx = createEffectsService(engine)
+
+/** 准星射线交互服务（G-24）：提示、按键触发、非物理网格 BVH 拾取 */
+// 第三人称相机位于玩家后上方约 4.5m，交互距离需覆盖玩家前方约 3m
+export const interaction = createInteractionService(engine, { maxDistance: 8 })

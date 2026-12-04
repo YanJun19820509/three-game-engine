@@ -351,6 +351,51 @@ export const mainScene: Prefab = {
           },
         },
       },
+      // G-24 准星交互示例：拾取物与门均在玩家出生点 3 米内，且不阻挡通道
+      {
+        id: 'pickup-orb',
+        name: 'Pickup Orb (Interactable)',
+        components: {
+          transform: { type: 'Transform', properties: { position: [3.4, 1, 4.8] } },
+          mesh: { type: 'Mesh', properties: { castShadow: true, receiveShadow: true } },
+          geometry: {
+            type: 'Geometry',
+            properties: { geometryType: 'sphere', args: [0.3, 24, 16] },
+          },
+          material: { type: 'Material', properties: { materialId: 'hero' } },
+          interaction: {
+            type: 'Interactable',
+            properties: { prompt: '拾取', hideOnInteract: true, eventName: 'pickup' },
+          },
+        },
+      },
+      {
+        id: 'demo-door',
+        name: 'Demo Door Hinge (Interactable)',
+        components: {
+          // 铰链放在门边缘，旋转父节点即可绕轴开门
+          transform: { type: 'Transform', properties: { position: [0, 1.1, 5] } },
+          interaction: {
+            type: 'Interactable',
+            properties: { prompt: '开门', openRotation: [0, 90, 0], openDuration: 0.6 },
+          },
+        },
+        children: [
+          {
+            id: 'demo-door-panel',
+            name: 'Demo Door Panel',
+            components: {
+              transform: { type: 'Transform', properties: { position: [0.7, 0, 0] } },
+              mesh: { type: 'Mesh', properties: { castShadow: true, receiveShadow: true } },
+              geometry: {
+                type: 'Geometry',
+                properties: { geometryType: 'box', args: [1.4, 2.2, 0.18] },
+              },
+              material: { type: 'Material', properties: { materialId: 'stone' } },
+            },
+          },
+        ],
+      },
       {
         id: 'player',
         name: 'Player',
