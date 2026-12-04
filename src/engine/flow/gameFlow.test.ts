@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createEngine } from '../Engine'
 import { createGameFlow } from './gameFlow'
+import { createLoadingPipeline } from './loadingPipeline'
 
 function createTestEngine() {
   const engine = createEngine()
@@ -66,12 +67,15 @@ describe('GameFlow', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
-    const flow = createGameFlow(engine, { sceneId: 'main', load: () => gate })
+    const pipeline = createLoadingPipeline([{ id: 'scene', load: () => gate }])
+    const flow = createGameFlow(engine, { sceneId: 'main', pipeline })
 
     const starting = flow.start()
     expect(flow.state).toBe('loading')
 
     flow.returnToMenu()
+    // 返回菜单同时取消流水线，避免后台空转
+    expect(pipeline.state.status).toBe('idle')
     release()
     await starting
 
@@ -85,7 +89,10 @@ describe('GameFlow', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
-    const flow = createGameFlow(engine, { sceneId: 'main', load: () => gate })
+    const flow = createGameFlow(engine, {
+      sceneId: 'main',
+      pipeline: createLoadingPipeline([{ id: 'scene', load: () => gate }]),
+    })
 
     const starting = flow.start()
     expect(flow.state).toBe('loading')
@@ -167,5 +174,60 @@ describe('GameFlow', () => {
     expect(engine.state.sceneId).toBe('main')
     expect(engine.isPaused).toBe(false)
     expect(engine.input.context).toBe('game')
+  })
+
+  it('加载失败停在 loading 并暴露错误，重试成功后自动进入 play', async () => {
+    const engine = createTestEngine()
+    let attempts = 0
+    const pipeline = createLoadingPipeline([
+      {
+        id: 'audio',
+        load: () => {
+          attempts += 1
+          return attempts === 1 ? Promise.reject(new Error('音频加载失败')) : Promise.resolve()
+        },
+      },
+    ])
+    const flow = createGameFlow(engine, { sceneId: 'main', pipeline })
+
+    await flow.start()
+    expect(flow.state).toBe('loading')
+    expect(flow.loading.status).toBe('error')
+    expect(flow.loading.error).toBe('音频加载失败')
+    expect(engine.isPaused).toBe(true)
+
+    await flow.retry()
+    expect(flow.state).toBe('play')
+    expect(engine.state.sceneId).toBe('main')
+    expect(engine.isPaused).toBe(false)
+  })
+
+  it('加载进度透传给订阅者，完成后进入 play', async () => {
+    const engine = createTestEngine()
+    let report!: (fraction: number) => void
+    let finish!: () => void
+    const pipeline = createLoadingPipeline([
+      {
+        id: 'model',
+        load: (fn) => {
+          report = fn
+          return new Promise<void>((resolve) => {
+            finish = resolve
+          })
+        },
+      },
+    ])
+    const flow = createGameFlow(engine, { sceneId: 'main', pipeline })
+    const seen: number[] = []
+    flow.subscribeLoading((state) => seen.push(state.progress))
+
+    const starting = flow.start()
+    report(0.4)
+    expect(flow.loading.progress).toBeCloseTo(0.4)
+
+    finish()
+    await starting
+    expect(flow.state).toBe('play')
+    expect(seen.at(-1)).toBe(1)
   })
 })

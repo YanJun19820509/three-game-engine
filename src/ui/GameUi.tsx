@@ -61,6 +61,13 @@ export function GameUi({ flow, scenes = [], onSave, onLoad, settings }: GameUiPr
   )
   const t = (key: string) => translate(language, key)
 
+  // 加载进度单独订阅：进度变化只更新加载页，不触发流程状态订阅者
+  const loading = useSyncExternalStore(
+    flow.subscribeLoading,
+    () => flow.loading,
+    () => flow.loading,
+  )
+
   const report = (result: SaveResult, successText: string) => {
     setHint(
       result.ok
@@ -96,10 +103,47 @@ export function GameUi({ flow, scenes = [], onSave, onLoad, settings }: GameUiPr
   }
 
   if (state === 'loading') {
+    const percent = Math.round(loading.progress * 100)
+    const stageKey = loading.stageId ? `loading.stage.${loading.stageId}` : null
+    const stageLabel = stageKey ? t(stageKey) : null
+    // 未登记的阶段回退显示原始 id，避免露出 i18n key
+    const stageText = stageLabel && stageLabel !== stageKey ? stageLabel : loading.stageId
+
     return (
       <Overlay>
-        <section className="menu-panel" aria-live="polite">
+        <section className="menu-panel" aria-live="polite" aria-busy={loading.status !== 'error'}>
           <h1>{t('loading.title')}</h1>
+          <div
+            className="loading-bar"
+            role="progressbar"
+            aria-label={t('loading.progress')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <div className="loading-bar-fill" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="menu-status">
+            {stageText ? `${stageText} · ` : ''}
+            {percent}%
+          </p>
+          {loading.status === 'error' ? (
+            <>
+              <p className="menu-status is-error" role="alert">
+                {loading.error}
+              </p>
+              <button type="button" className="menu-button" onClick={() => void flow.retry()}>
+                {t('loading.retry')}
+              </button>
+              <button
+                type="button"
+                className="menu-button is-secondary"
+                onClick={() => flow.returnToMenu()}
+              >
+                {t('loading.backToMenu')}
+              </button>
+            </>
+          ) : null}
         </section>
       </Overlay>
     )

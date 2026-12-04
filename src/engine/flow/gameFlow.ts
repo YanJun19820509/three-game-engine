@@ -1,4 +1,5 @@
 import type { Engine } from '../Engine'
+import { createLoadingPipeline, type LoadingPipeline, type LoadingState } from './loadingPipeline'
 
 /** 游戏流程状态：启动 → 加载 → 游玩 ↔ 暂停，以及结束 */
 export type GameFlowState = 'boot' | 'loading' | 'play' | 'pause' | 'gameover'
@@ -6,16 +7,22 @@ export type GameFlowState = 'boot' | 'loading' | 'play' | 'pause' | 'gameover'
 export interface GameFlowOptions {
   /** 进入游戏时切换到的场景 id */
   sceneId?: string
-  /** 加载阶段任务；默认立即完成（资源加载流水线在后续迭代接入） */
-  load?: () => Promise<void> | void
+  /** 加载流水线；默认空管线（立即完成） */
+  pipeline?: LoadingPipeline
 }
 
 export interface GameFlow {
   readonly state: GameFlowState
+  /** 当前加载状态（进度、当前阶段、错误） */
+  readonly loading: LoadingState
+  /** 订阅加载状态变化，返回取消订阅函数 */
+  subscribeLoading(listener: (state: LoadingState) => void): () => void
   /** 订阅状态变化，返回取消订阅函数 */
   subscribe(listener: (state: GameFlowState) => void): () => void
   /** boot / gameover → loading → play；加载任务完成后自动进入 play。传入 sceneId 可覆盖默认场景 */
   start(sceneId?: string): Promise<void>
+  /** 加载失败后重试；成功后自动进入 play */
+  retry(): Promise<void>
   pause(): void
   resume(): void
   gameOver(): void
@@ -26,6 +33,7 @@ export interface GameFlow {
 export function createGameFlow(engine: Engine, options: GameFlowOptions = {}): GameFlow {
   let state: GameFlowState = 'boot'
   const listeners = new Set<(state: GameFlowState) => void>()
+  const pipeline = options.pipeline ?? createLoadingPipeline([])
   /** 加载令牌：返回主菜单或重新开始时让过期加载失效 */
   let loadToken = 0
 
@@ -58,6 +66,14 @@ export function createGameFlow(engine: Engine, options: GameFlowOptions = {}): G
       return getState()
     },
 
+    get loading() {
+      return pipeline.state
+    },
+
+    subscribeLoading(listener) {
+      return pipeline.subscribe(listener)
+    },
+
     subscribe(listener) {
       listeners.add(listener)
       return () => {
@@ -74,10 +90,20 @@ export function createGameFlow(engine: Engine, options: GameFlowOptions = {}): G
       setState('loading')
 
       const token = ++loadToken
-      await options.load?.()
+      const ok = await pipeline.run()
       // 加载期间可能被要求返回主菜单或重新开始
       if (token !== loadToken || getState() !== 'loading') return
+      // 失败时停在加载页，由 UI 展示错误并调用 retry
+      if (!ok) return
 
+      enterGame()
+      setState('play')
+    },
+
+    async retry() {
+      if (getState() !== 'loading') return
+      const ok = await pipeline.retry()
+      if (!ok || getState() !== 'loading') return
       enterGame()
       setState('play')
     },
@@ -104,6 +130,7 @@ export function createGameFlow(engine: Engine, options: GameFlowOptions = {}): G
       if (state === 'boot') return
       // 让仍在进行的加载失效，避免其完成后把流程带回 play
       loadToken += 1
+      pipeline.cancel()
       enterUi()
       engine.setScene(null)
       engine.tweens.clear()
