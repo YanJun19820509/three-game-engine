@@ -12,6 +12,11 @@ export interface EntityKindDefinition<E extends object> {
   create: () => E
   /** 槽位被再次生成时重置实例状态（位置、可见性、生命值等） */
   reset?: (entity: E) => void
+  /**
+   * 句柄被回收时调用（隐藏实例、注销外部注册）；槽位保留可复用，
+   * 因此这里不能释放需要复用的资源，资源释放放在 dispose。
+   */
+  release?: (entity: E) => void
   /** 清空池或切换场景时释放资源 */
   dispose?: (entity: E) => void
 }
@@ -138,9 +143,15 @@ export function createEntityPool(): EntityPool {
           `实体句柄已回收或不属于当前对象池: #${handle.id} (${handle.kind})`,
         )
       }
+      const state = kinds.get(slot.kind)
       slot.handle = null
       active.delete(handle)
-      kinds.get(slot.kind)?.free.push(slot)
+      try {
+        state?.definition.release?.(slot.entity)
+      } finally {
+        // release 抛错时槽位仍需归位，避免句柄已失效但实体既非活跃也非空闲
+        state?.free.push(slot)
+      }
     },
 
     clear() {

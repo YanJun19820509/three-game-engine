@@ -30,6 +30,8 @@ export interface SfxPoolOptions {
 
 export interface SfxPool {
   define(name: string, definition: SfxDefinition): void
+  /** 是否已注册该音效；用于可选音效接线，避免为了不报错到处 try/catch */
+  has(name: string): boolean
   /** 触发音效；被并发上限或冷却拒绝时返回 false（未注册的名字属于编程错误，直接抛错） */
   play(name: string, options?: SfxPlayOptions): boolean
   /** 停止并清空所有实例，用于场景切换等整体静音时机 */
@@ -69,6 +71,8 @@ export function createSfxPool(audio: SfxAudio, options: SfxPoolOptions = {}): Sf
     define(name, definition) {
       definitions.set(name, definition)
     },
+
+    has: (name) => definitions.has(name),
 
     play(name, playOptions) {
       const definition = definitions.get(name)

@@ -35,6 +35,7 @@ import {
 import { mainScene } from './scenes/mainScene'
 import { characterScene } from './scenes/characterScene'
 import { createPauseSystem } from './systems/pauseSystem'
+import { createCombatDirector } from './combat/combatDirector'
 
 registerComponent(CrashcatPhysicsComponent)
 
@@ -68,6 +69,7 @@ export const engine = createEngine({
     moveRight: ['KeyD', 'ArrowRight', { axis: 0, direction: 1 }],
     jump: ['Space', { button: 0 }],
     interact: ['KeyE', { button: 2 }],
+    attack: ['KeyJ', { button: 5 }],
     toggleCamera: ['KeyV', { button: 3 }],
   },
   // paused 后只保留 pause，避免 UI 状态误触游戏动作
@@ -159,6 +161,18 @@ export const music = createMusicDirector(engine.audio, engineSceneSource(engine)
 /** 音效池（#10）：同名并发上限、优先级抢占与冷却 */
 export const sfx = createSfxPool(engine.audio)
 
+/** 命中/拾取音效（#14）：同名音效并发上限交给音效池，不为连击单独限流 */
+// 跟随 base 路径，子路径部署时资源仍可命中
+const SFX_BASE = `${import.meta.env.BASE_URL}audio/`
+const SFX_LIBRARY: Record<string, string> = {
+  hit: `${SFX_BASE}hit.wav`,
+  'hit-kill': `${SFX_BASE}hit-kill.wav`,
+  pickup: `${SFX_BASE}pickup.wav`,
+}
+for (const [name, path] of Object.entries(SFX_LIBRARY)) {
+  sfx.define(name, { path, maxConcurrent: 2, cooldown: 0.03 })
+}
+
 /** 战斗服务（#14）：属性绑定与统一伤害结算入口；其他实体接入时在此注册 */
 export const combat = createCombatService()
 combat.register('player', createAttributes({ maxHealth: 120, attack: 12, defense: 4 }))
@@ -227,3 +241,13 @@ export const fx = createEffectsService(engine)
 /** 准星射线交互服务（G-24）：提示、按键触发、非物理网格 BVH 拾取 */
 // 第三人称相机位于玩家后上方约 4.5m，交互距离需覆盖玩家前方约 3m
 export const interaction = createInteractionService(engine, { maxDistance: 8 })
+
+/**
+ * 战斗导演（#14）：敌人对象池、受击反馈、掉落与准星攻击。
+ * 进入 play 才开始刷怪；暂停由引擎冻结，回菜单时结束关卡并回收敌人。
+ */
+export const enemies = createCombatDirector(engine, { combat, fx, sfx, interaction })
+gameFlow.subscribe((state) => {
+  if (state === 'play') enemies.start()
+  else if (state === 'boot' || state === 'gameover') enemies.stop()
+})

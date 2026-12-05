@@ -91,6 +91,39 @@ describe('EntityPool', () => {
     expect(created).toBe(1)
   })
 
+  it('release 钩子在回收时触发，槽位仍可复用', () => {
+    const pool = createEntityPool()
+    const released: Enemy[] = []
+    pool.registerKind<Enemy>('enemy', {
+      create: () => ({ hp: 100 }),
+      release: (enemy) => released.push(enemy),
+    })
+
+    const handle = pool.spawn<Enemy>('enemy')
+    const entity = handle.entity
+    handle.release()
+
+    expect(released).toEqual([entity])
+    expect(pool.totalCount).toBe(1)
+    expect(pool.spawn<Enemy>('enemy').entity).toBe(entity)
+  })
+
+  it('release 钩子抛错时槽位仍归还空闲列表', () => {
+    const pool = createEntityPool()
+    pool.registerKind('enemy', {
+      create: () => ({}),
+      release: () => {
+        throw new Error('release failed')
+      },
+    })
+
+    const handle = pool.spawn('enemy')
+    expect(() => handle.release()).toThrow('release failed')
+    expect(pool.activeCount).toBe(0)
+    expect(pool.totalCount).toBe(1)
+    expect(pool.spawn('enemy').id).toBe(handle.id)
+  })
+
   it('activeHandles 按生成顺序返回活跃句柄，回收与清空后移除', () => {
     const pool = createEntityPool()
     pool.registerKind('enemy', { create: () => ({}) })

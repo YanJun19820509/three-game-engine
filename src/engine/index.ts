@@ -56,6 +56,9 @@ export type { CombatHitEvent, CombatService, CombatStrikeOptions } from './comba
 export { rollDrops } from './combat/drops'
 export type { DropEntry, DropStack } from './combat/drops'
 
+export { createHitFeedback } from './combat/hitFeedback'
+export type { HitFeedback, HitFeedbackOptions } from './combat/hitFeedback'
+
 export { createDamageFeed } from './combat/damageFeed'
 export type { DamageFeed, DamageFeedOptions, ScreenDamage } from './combat/damageFeed'
 

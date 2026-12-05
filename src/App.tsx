@@ -92,6 +92,9 @@ function Hud() {
         <li>
           <kbd>WASD</kbd> 移动 / <kbd>Space</kbd> 跳跃（角色控制器）
         </li>
+        <li>
+          <kbd>J</kbd> / 鼠标左键 攻击（准星对准敌人）；<kbd>E</kbd> 拾取掉落物
+        </li>
         <li>手柄：左摇杆移动 / A 跳跃 / Start 暂停；触屏：左下摇杆</li>
         <li>
           <kbd>V</kbd> 切换第一/第三人称；点击画面锁定鼠标视角

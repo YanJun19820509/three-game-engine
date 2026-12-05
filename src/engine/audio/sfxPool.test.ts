@@ -31,7 +31,11 @@ describe('音效池：并发、优先级与冷却', () => {
     const { audio } = createFakeAudio()
     const pool = createSfxPool(audio)
 
+    expect(pool.has('hit')).toBe(false)
     expect(() => pool.play('hit')).toThrow('未注册的音效: hit')
+
+    pool.define('hit', { path: 'sfx/hit' })
+    expect(pool.has('hit')).toBe(true)
   })
 
   it('同名音效超过并发上限时丢弃多余的触发', () => {
