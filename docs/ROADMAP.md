@@ -259,6 +259,7 @@
 5. **React 重渲染纪律**：逐帧数据只进引擎可变对象（`engine.time`），React 只订阅离散状态。
 6. **对象卸载安全**：PrefabInstance 卸载会释放对象，跨场景句柄需提供失效检测（对应 G-21）。
 7. **物理步进由官方 runtime 独占**：`CrashcatRuntime` 以 1/60 固定细分步进，且不读取引擎 `timeScale`；物理时间缩放、自定义碰撞层矩阵与确定性重放需替换其步进逻辑（遗留项，转入 G-40 一并处理）。
+8. **运行时 AI 只装配、不创造**：模型不能生成新组件或执行代码，缺口通过 `capability_missing` 声明、由宿主在开发态补齐；契约与生成器见 `docs/ai/runtime-data-rules.md`，决策见 `docs/adr/0001-ai-runtime-component-boundary.md`。
 
 ---
 

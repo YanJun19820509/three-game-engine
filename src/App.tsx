@@ -19,6 +19,8 @@ import { EffectDemo } from './game/components/EffectDemo'
 import { PlayerSaveBridge } from './game/components/PlayerSaveBridge'
 import { QualityApplicator } from './game/components/QualityApplicator'
 import { engine, gameFlow, interaction, menuScenes, physicsDebug, save, settings, debugMode, combat, damageFeed } from './game/game'
+import { aiDocument } from './ai/instance'
+import { ChatPanel } from './ui/ChatPanel'
 import { GameUi, useGameFlowState } from './ui/GameUi'
 import { DebugPanel } from './ui/DebugPanel'
 import { DamageNumbers } from './ui/DamageNumbers'
@@ -35,7 +37,7 @@ export default function App() {
         <div className="app">
           <EngineCanvas camera={{ position: [10, 8, 14], fov: 45 }}>
             <PhysicsProvider debug={physicsDebug}>
-              <SceneHost />
+              <SceneHost document={aiDocument} />
               <CameraRig />
               <QualityApplicator />
               <PlayerSaveBridge />
@@ -59,6 +61,7 @@ export default function App() {
           <TouchJoystick />
           {debugMode ? <DebugPanel engine={engine} /> : null}
           <DamageNumbers feed={damageFeed} />
+          <ChatPanel document={aiDocument} />
         </div>
       </InteractionProvider>
     </EngineProvider>
