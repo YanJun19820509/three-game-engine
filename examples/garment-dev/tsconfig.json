@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "three-game-engine": ["../../src/engine/index.ts"],
+      "three-game-engine/garment/preview": ["../../src/garment/preview.tsx"],
+      "three-game-engine/garment": ["../../src/garment/index.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}
