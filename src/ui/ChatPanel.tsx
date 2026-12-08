@@ -202,6 +202,7 @@ export function ChatPanel({ document }: ChatPanelProps) {
                   取消
                 </button>
               </div>
+              <p className="chat-hint">密钥以明文保存在本地浏览器，仅适合本地开发使用。</p>
             </div>
           ) : null}
         </>
