@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react'
 import { createEngine, EngineCanvas, EngineProvider } from 'three-game-engine'
 import {
   GARMENT_SCHEMA_VERSION,
+  MEASUREMENT_LABELS,
   addAnnotation,
   addDart,
   addInternalLine,
   addNotch,
   addSeam,
+  basicTee,
   bodyPresets,
+  buildSvg,
   canRedo,
   canUndo,
   closeDraft,
@@ -47,6 +50,8 @@ import {
   type DraftTool,
   type EditResult,
   type GarmentDocument,
+  type GarmentMeasurements,
+  type MeasurementComparison,
   type Outline,
   type PatternPiece,
   type PieceSlot,
@@ -183,6 +188,11 @@ export default function App() {
   const [seamPick, setSeamPick] = useState<SeamPick | null>(null)
   const [snap, setSnap] = useState<number | null>(SNAP_STEP)
   const [showRuler, setShowRuler] = useState(true)
+  const [previewWarnings, setPreviewWarnings] = useState<string[]>([])
+  const [inspection, setInspection] = useState<{
+    measurements: GarmentMeasurements
+    comparisons: MeasurementComparison[]
+  } | null>(null)
 
   const garmentDocument = history.present
   // 拖动中的改动先走本地预览，松手才写进历史，保证一次拖动只占一步撤销
@@ -319,6 +329,8 @@ export default function App() {
       const pick: SeamPick = { pieceId: hit.pieceId, edgeIndex: hit.edgeIndex }
       const pickedEdge = seamEdgeOf(garmentDocument, pick)
       if (!pickedEdge) return
+      // 拾边同时选中该版片，3D 侧同步高亮
+      setSelection({ pieceId: pick.pieceId, handle: null })
 
       if (!seamPick) {
         setSeamPick(pick)
@@ -503,6 +515,26 @@ export default function App() {
     setSelection(null)
     setSeamPick(null)
     setNotice({ kind: 'ok', text: `已删除${name}及其缝合关系` })
+  }
+
+  function handleLoadDemo() {
+    commit(basicTee())
+    setDraft(null)
+    setSelection(null)
+    setSeamPick(null)
+    setNotice({ kind: 'ok', text: '已载入基础 T 恤示例：前片、后片、左右袖与两条侧缝' })
+  }
+
+  function handleExportSvg() {
+    const { svg } = buildSvg(garmentDocument)
+    const blob = new Blob([svg], { type: 'image/svg+xml' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'garment.svg'
+    link.click()
+    URL.revokeObjectURL(url)
+    setNotice({ kind: 'ok', text: '已导出 SVG（毫米尺寸），打印时选 100% 比例即 1:1' })
   }
 
   function handleRemoveSeam(id: string) {
@@ -745,6 +777,16 @@ export default function App() {
             <button type="button" disabled={!selectedPiece} onClick={handleDeletePiece}>
               删除版片
             </button>
+            <button type="button" onClick={handleLoadDemo}>
+              载入示例 T 恤
+            </button>
+            <button
+              type="button"
+              disabled={garmentDocument.pieces.length === 0}
+              onClick={handleExportSvg}
+            >
+              导出 SVG
+            </button>
           </div>
 
           <div className="tools structure-tools">
@@ -838,7 +880,16 @@ export default function App() {
 
         <section className="preview-pane">
           <EngineCanvas camera={{ position: [0, 0, 8], fov: 45 }}>
-            <GarmentPreview document={previewDocument} mode={mode} />
+            <GarmentPreview
+              document={previewDocument}
+              mode={mode}
+              selectedPieceId={selection?.pieceId ?? null}
+              onSelectPiece={(pieceId) =>
+                setSelection({ pieceId, handle: null })
+              }
+              onWarnings={setPreviewWarnings}
+              onInspect={setInspection}
+            />
           </EngineCanvas>
           <div className="preview-modes">
             {modes.map((item) => (
@@ -853,11 +904,46 @@ export default function App() {
             ))}
           </div>
           <div className="preview-hint">
-            {structureTool !== 'none'
-              ? structureToolHints[structureTool]
-              : selectedPiece
-                ? `已选中 ${selectedPiece.name}：拖动手柄改点`
-                : `${activeTool?.label}：${activeTool?.hint}`}
+            {previewWarnings.length > 0 ? (
+              <span className="preview-warning">{previewWarnings.join(' · ')}</span>
+            ) : structureTool !== 'none' ? (
+              structureToolHints[structureTool]
+            ) : selectedPiece ? (
+              `已选中 ${selectedPiece.name}：拖动手柄改点`
+            ) : (
+              `${activeTool?.label}：${activeTool?.hint}`
+            )}
+          </div>
+          <div className="measure-panel">
+            {inspection && (
+              <>
+                <span className="hint">
+                  实测：衣长 {Math.round(inspection.measurements.length)}mm · 胸围{' '}
+                  {Math.round(inspection.measurements.bust)}mm · 袖长{' '}
+                  {Math.round(inspection.measurements.sleeve)}mm · 摆围{' '}
+                  {Math.round(inspection.measurements.hem)}mm
+                </span>
+                {inspection.comparisons.length === 0 ? (
+                  <span className="hint">
+                    用「{Object.values(MEASUREMENT_LABELS).join(' / ')}」命名尺寸标注即可与实测对比
+                  </span>
+                ) : (
+                  inspection.comparisons.map((row, index) => (
+                    <span
+                      key={`${row.label}-${index}`}
+                      className={row.delta === 0 ? 'measure ok' : 'measure warn'}
+                    >
+                      {row.label} 实测 {Math.round(row.measured)} / 标注{' '}
+                      {Math.round(row.annotated)}（
+                      {row.delta === 0
+                        ? '一致'
+                        : `${row.delta > 0 ? '+' : ''}${row.delta.toFixed(0)}mm`}
+                      ）
+                    </span>
+                  ))
+                )}
+              </>
+            )}
           </div>
         </section>
       </div>

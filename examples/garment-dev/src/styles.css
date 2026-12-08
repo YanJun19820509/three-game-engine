@@ -222,6 +222,28 @@ body,
   font-size: 12px;
 }
 
+.preview-warning {
+  color: #f87171;
+  font-weight: 600;
+}
+
+.measure-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 16px 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 12px;
+}
+
+.measure.ok {
+  color: #4ade80;
+}
+
+.measure.warn {
+  color: #fbbf24;
+}
+
 .name-input {
   width: 120px;
   padding: 4px 6px;

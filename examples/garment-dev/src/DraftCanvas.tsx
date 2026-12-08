@@ -26,6 +26,8 @@ import {
 const CLOSE_RADIUS = 12
 /** 手柄命中半径（屏幕像素）。 */
 const HANDLE_RADIUS = 10
+/** 点在轮廓边附近也算选中该版片的容差（屏幕像素）。 */
+const EDGE_SELECT_RADIUS = 12
 /** 剪口刻度半长（毫米）。 */
 const NOTCH_HALF = 4
 
@@ -194,6 +196,14 @@ export function DraftCanvas({
     const piece = pieces.find((item) => pointInPolygon(world, sampleOutline(item.outline)))
     if (piece) {
       onSelect({ pieceId: piece.id, handle: null })
+      return
+    }
+    // 点在轮廓边附近同样算选中该版片，保证点边时 3D 同步高亮而不是清空选中
+    const nearEdge = pieces.find(
+      (item) => nearestOutlineHit(item.outline, world).distance <= EDGE_SELECT_RADIUS / scale,
+    )
+    if (nearEdge) {
+      onSelect({ pieceId: nearEdge.id, handle: null })
       return
     }
     if (selection) {
