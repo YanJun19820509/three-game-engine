@@ -23,6 +23,11 @@ function escapeCell(text) {
   return String(text).replace(/\|/g, '\\|').replace(/\n+/g, ' ').trim()
 }
 
+/** 统一换行，避免工作区 CRLF 与生成内容 LF 不一致造成误报 */
+function normalizeEol(text) {
+  return text.replace(/\r\n/g, '\n')
+}
+
 function renderDefault(property) {
   if (property.dynamic) return '（动态）'
   if (property.default === null || property.default === undefined) return '—'
@@ -117,7 +122,8 @@ async function main() {
   const nextDoc = `${doc.slice(0, startIndex)}${block}${doc.slice(endIndex + END.length)}`
 
   if (checkOnly) {
-    if (nextDoc !== doc) {
+    // git 在 Windows 上可能把工作区换成 CRLF，比较前统一换行，避免误报
+    if (normalizeEol(nextDoc) !== normalizeEol(doc)) {
       console.error(`能力清单已过期（${DOC_PATH}）。请运行 npm run rules:build。`)
       process.exit(1)
     }
