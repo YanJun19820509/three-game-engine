@@ -1,6 +1,13 @@
 import { ShapeUtils, Vector2 } from 'three'
 import { createBodyProxy } from './body'
-import type { Dart, GarmentDocument, Outline, OutlineSegment, Vec2 } from './document'
+import type {
+  Dart,
+  GarmentDocument,
+  Outline,
+  OutlineSegment,
+  PatternPiece,
+  Vec2,
+} from './document'
 import { mapPieceToSlot, createSlotFrame, type MappedVertex } from './mapping'
 import { applySeams, type CompiledSeam, type PieceVertexRange } from './seams'
 
@@ -25,12 +32,101 @@ export interface CompileOptions {
   flat?: boolean
 }
 
+/** 单片编译块：只依赖该版片自身，供整体编译与增量编译共用。 */
+export interface PieceBlock {
+  readonly piece: PatternPiece
+  readonly positions: number[]
+  readonly normals: number[]
+  readonly coordinates: number[]
+  /** 块内局部索引，相对本块 0 号顶点。 */
+  readonly indices: number[]
+  /** 绕序归一后参与三角化的轮廓顶点数。 */
+  readonly contourLength: number
+  readonly indexMap: readonly number[]
+}
+
 /** 把版片文档编译成三角网格。纯函数，不依赖 WebGL 与 DOM。 */
 export function compileGarment(
   document: GarmentDocument,
   options: CompileOptions = {},
 ): GarmentMesh {
   const proxy = createBodyProxy(document.body)
+  const blocks = document.pieces.map((piece) => compilePieceBlock(piece, proxy, options))
+  return assembleGarment(blocks, document)
+}
+
+/** 三角化单个版片；改动其他版片不会影响本块。 */
+export function compilePieceBlock(
+  piece: PatternPiece,
+  proxy: ReturnType<typeof createBodyProxy>,
+  options: CompileOptions = {},
+): PieceBlock {
+  const sampled = sampleOutline(piece.outline)
+  const contour = normalizeWinding(sampled)
+  const reversed = contour !== sampled
+  const holes = [
+    ...(piece.holes ?? []).map((hole) => sampleOutline(hole)),
+    ...(piece.darts ?? []).map(dartToHole),
+  ]
+
+  const allowance = piece.seamAllowance
+  const visibleContour =
+    allowance && allowance.visible && allowance.width > 0
+      ? offsetPolygon(contour, allowance.width)
+      : contour
+
+  const frame = createSlotFrame(visibleContour)
+  const toMapped = (points: readonly Vec2[]): MappedVertex[] =>
+    options.flat === true
+      ? points.map(([x, y]) => ({ position: [x, y, 0], normal: [0, 0, 1] }))
+      : mapPieceToSlot(points, piece.slot, proxy, frame, piece.placement?.rotate ?? 0)
+
+  const outer = toMapped(visibleContour)
+  const holeVertices = holes.map(toMapped)
+  const layers: MappedVertex[][] = [outer, ...holeVertices]
+  const sourcePoints: Vec2[][] = [visibleContour, ...holes]
+
+  const positions: number[] = []
+  const normals: number[] = []
+  const coordinates: number[] = []
+  layers.forEach((vertices, layerIndex) => {
+    vertices.forEach(({ position: [x, y, z], normal: [nx, ny, nz] }, index) => {
+      positions.push(x, y, z)
+      normals.push(nx, ny, nz)
+      coordinates.push(sourcePoints[layerIndex][index][0], sourcePoints[layerIndex][index][1])
+    })
+  })
+
+  const indices: number[] = []
+  const contourVectors = visibleContour.map(([x, y]) => new Vector2(x, y))
+  const holeVectors = holes.map((hole) => hole.map(([x, y]) => new Vector2(x, y)))
+  for (const face of ShapeUtils.triangulateShape(contourVectors, holeVectors)) {
+    // 贴附到曲面后外侧法线与平面绕序相反，翻一次绕序让面朝向与顶点法线一致
+    const [a, b, c] = face
+    if (options.flat === true) {
+      indices.push(a, b, c)
+    } else {
+      indices.push(c, b, a)
+    }
+  }
+
+  const indexMap = sampled.map((_, index) => (reversed ? sampled.length - 1 - index : index))
+  return {
+    piece,
+    positions,
+    normals,
+    coordinates,
+    indices,
+    contourLength: visibleContour.length,
+    indexMap,
+  }
+}
+
+/** 按文档顺序把单片编译块拼成完整网格，并统一执行缝合松弛。 */
+export function assembleGarment(
+  blocks: readonly PieceBlock[],
+  document: GarmentDocument,
+): GarmentMesh {
   const positions: number[] = []
   const indices: number[] = []
   const normals: number[] = []
@@ -38,54 +134,23 @@ export function compileGarment(
   const coordinates: number[] = []
   const ranges = new Map<string, PieceVertexRange>()
 
-  for (const piece of document.pieces) {
-    const sampled = sampleOutline(piece.outline)
-    const contour = normalizeWinding(sampled)
-    const reversed = contour !== sampled
-    const holes = [
-      ...(piece.holes ?? []).map((hole) => sampleOutline(hole)),
-      ...(piece.darts ?? []).map(dartToHole),
-    ]
-
-    const allowance = piece.seamAllowance
-    const visibleContour =
-      allowance && allowance.visible && allowance.width > 0
-        ? offsetPolygon(contour, allowance.width)
-        : contour
-
-    const frame = createSlotFrame(visibleContour)
-    const toMapped = (points: readonly Vec2[]): MappedVertex[] =>
-      options.flat === true
-        ? points.map(([x, y]) => ({ position: [x, y, 0], normal: [0, 0, 1] }))
-        : mapPieceToSlot(points, piece.slot, proxy, frame, piece.placement?.rotate ?? 0)
-
-    const outer = toMapped(visibleContour)
-    const holeVertices = holes.map(toMapped)
-    const layers: MappedVertex[][] = [outer, ...holeVertices]
-    const sourcePoints: Vec2[][] = [visibleContour, ...holes]
-
+  for (const block of blocks) {
     const base = positions.length / 3
-    const indexMap = sampled.map((_, index) => (reversed ? sampled.length - 1 - index : index))
-    ranges.set(piece.id, { base, contourLength: visibleContour.length, indexMap })
-    layers.forEach((vertices, layerIndex) => {
-      vertices.forEach(({ position: [x, y, z], normal: [nx, ny, nz] }, index) => {
-        positions.push(x, y, z)
-        normals.push(nx, ny, nz)
-        coordinates.push(sourcePoints[layerIndex][index][0], sourcePoints[layerIndex][index][1])
-      })
+    ranges.set(block.piece.id, {
+      base,
+      contourLength: block.contourLength,
+      indexMap: block.indexMap,
     })
-
-    const contourVectors = visibleContour.map(([x, y]) => new Vector2(x, y))
-    const holeVectors = holes.map((hole) => hole.map(([x, y]) => new Vector2(x, y)))
-    for (const face of ShapeUtils.triangulateShape(contourVectors, holeVectors)) {
-      // 贴附到曲面后外侧法线与平面绕序相反，翻一次绕序让面朝向与顶点法线一致
-      const [a, b, c] = face
-      if (options.flat === true) {
-        indices.push(a + base, b + base, c + base)
-      } else {
-        indices.push(c + base, b + base, a + base)
-      }
-      pieceIds.push(piece.id)
+    positions.push(...block.positions)
+    normals.push(...block.normals)
+    coordinates.push(...block.coordinates)
+    for (let face = 0; face < block.indices.length; face += 3) {
+      indices.push(
+        block.indices[face] + base,
+        block.indices[face + 1] + base,
+        block.indices[face + 2] + base,
+      )
+      pieceIds.push(block.piece.id)
     }
   }
 

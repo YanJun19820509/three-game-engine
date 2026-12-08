@@ -72,7 +72,9 @@ function edgeIndices(
   if (!range) throw new Error(`缝合引用了不存在的版片：${edge.pieceId}`)
 
   const count = range.contourLength
-  const span = ((edge.endVertex - edge.startVertex + count) % count) + 1
+  const delta = (edge.endVertex - edge.startVertex + count) % count
+  // 起点终点重合表示绕整圈，否则跨度是「段数 + 1」个顶点
+  const span = delta === 0 ? count : delta + 1
   const indices: number[] = []
   for (let offset = 0; offset < span; offset += 1) {
     const vertex = (((edge.startVertex + offset) % count) + count) % count
