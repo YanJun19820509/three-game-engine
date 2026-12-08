@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useThree } from '@react-three/fiber'
+import type { Object3D } from 'three'
 import { useGameEvent, useSceneComponents } from 'react-three-game/viewer'
 import {
   CHARACTER_CONTROLLER_COMPONENT,
@@ -13,6 +15,7 @@ import {
   PhysicsMetrics,
   SceneHost,
   TouchJoystick,
+  usePhysics,
 } from './engine'
 import { RaycastProbe } from './game/components/RaycastProbe'
 import { EffectDemo } from './game/components/EffectDemo'
@@ -119,8 +122,18 @@ function Hud() {
 function E2eProbe() {
   const characters = useSceneComponents(CHARACTER_CONTROLLER_COMPONENT)
   const character = characters[0]?.value ?? null
+  const scene = useThree((state) => state.scene)
+  const physics = usePhysics()
 
   useEffect(() => {
+    const findObject = (id: string): Object3D | null => {
+      let found: Object3D | null = null
+      scene.traverse((object) => {
+        if (!found && object.userData?.prefabNodeId === id) found = object
+      })
+      return found
+    }
+
     const target = window as unknown as { __gameTest?: unknown }
     target.__gameTest = {
       get state() {
@@ -132,11 +145,43 @@ function E2eProbe() {
       get grounded() {
         return character?.grounded ?? false
       },
+      get revision() {
+        return aiDocument.revision
+      },
+      get nodeCount() {
+        return aiDocument.summary().nodeCount
+      },
+      nodePosition(id: string) {
+        const position = aiDocument.nodeComponents(id)?.transform?.properties?.position
+        return Array.isArray(position) ? position : null
+      },
+      applyCommands(batch: unknown) {
+        const outcome = aiDocument.apply(batch)
+        return { ok: outcome.ok, revision: outcome.revision, issues: outcome.issues }
+      },
+      /** 渲染层：节点对应 Object3D 的本地坐标 */
+      renderedPosition(id: string) {
+        const object = findObject(id)
+        return object ? [object.position.x, object.position.y, object.position.z] : null
+      },
+      /** 渲染层对象身份：重建后 uuid 会变化 */
+      objectUuid(id: string) {
+        return findObject(id)?.uuid ?? null
+      },
+      /** 物理层刚体 id：刚体重建后 id 会变化（body 以 `prefabId/nodeId` 注册） */
+      bodyId(id: string) {
+        const api = physics.api
+        if (!api) return null
+        const direct = api.getBody(id)
+        if (direct) return direct.id
+        const prefabId = aiDocument.prefabId
+        return (prefabId ? api.getBody(`${prefabId}/${id}`) : null)?.id ?? null
+      },
     }
     return () => {
       delete target.__gameTest
     }
-  }, [character])
+  }, [character, scene, physics])
 
   return null
 }
