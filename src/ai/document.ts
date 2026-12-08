@@ -43,6 +43,15 @@ export interface DocumentStorage {
   removeItem?(key: string): void
 }
 
+/** 单步迁移：把 version=from 的快照升级到 from+1（与 saveSystem 的迁移表同构） */
+export interface DocumentMigration {
+  readonly from: number
+  migrate(data: Record<string, unknown>): Record<string, unknown>
+}
+
+/** v0：早期快照没有 version 字段，结构与 v1 一致，补上版本号即可 */
+const DEFAULT_MIGRATIONS: readonly DocumentMigration[] = [{ from: 0, migrate: (data) => data }]
+
 export interface MissingCapability {
   need: string
   reason?: string
@@ -81,6 +90,8 @@ export interface AiDocumentOptions {
   registry?: () => ComponentRegistryLike
   /** 场景摘要里最多列出的节点数 */
   summaryLimit?: number
+  /** 迁移表：from → from+1，默认覆盖「无 version 字段」的 v0 快照 */
+  migrations?: readonly DocumentMigration[]
 }
 
 export interface AiDocument {
@@ -378,24 +389,39 @@ export function createAiDocument(options: AiDocumentOptions): AiDocument {
     if (!storage) return false
     const raw = storage.getItem(storageKey)
     if (!raw) return false
+
+    let parsed: unknown
     try {
-      const parsed = JSON.parse(raw) as {
-        version?: number
-        revision?: string
-        prefab?: Prefab
-      }
-      if (parsed.version !== STORAGE_VERSION || !parsed.prefab?.root) return false
-      store.getState().replacePrefab(parsed.prefab)
-      if (typeof parsed.revision === 'string' && /^rev_\d+$/.test(parsed.revision)) {
-        revision = parsed.revision
-      }
-      undoStack.length = 0
-      redoStack.length = 0
-      for (const listener of listeners) listener()
-      return true
+      parsed = JSON.parse(raw)
     } catch {
       return false
     }
+    if (!parsed || typeof parsed !== 'object') return false
+
+    let data = parsed as Record<string, unknown>
+    let version = typeof data.version === 'number' && Number.isInteger(data.version) ? data.version : 0
+    // 比当前代码更新的存档无法降级，直接拒绝
+    if (version > STORAGE_VERSION) return false
+    const migrations = options.migrations ?? DEFAULT_MIGRATIONS
+    while (version < STORAGE_VERSION) {
+      const migration = migrations.find((item) => item.from === version)
+      if (!migration) return false
+      data = migration.migrate(data)
+      if (!data || typeof data !== 'object') return false
+      version += 1
+      data = { ...data, version }
+    }
+
+    const prefab = data.prefab as Prefab | undefined
+    if (!prefab?.root) return false
+    store.getState().replacePrefab(prefab)
+    if (typeof data.revision === 'string' && /^rev_\d+$/.test(data.revision)) {
+      revision = data.revision
+    }
+    undoStack.length = 0
+    redoStack.length = 0
+    for (const listener of listeners) listener()
+    return true
   }
 
   const clearSaved = () => {

@@ -192,6 +192,64 @@ describe('createAiDocument', () => {
     expect(doc.nodeComponents('crate-new')).toBeDefined()
   })
 
+  it('连续 10 次编辑后可逐步回退到初始状态', () => {
+    const doc = createDocument()
+    const initialCount = doc.summary().nodeCount
+
+    for (let index = 0; index < 10; index += 1) {
+      const result = doc.apply({
+        expectedRevision: doc.revision,
+        commands: [
+          {
+            op: 'add',
+            parentId: 'world',
+            node: { id: `crate-${index}`, components: newNode.components },
+          },
+        ],
+      })
+      expect(result.ok).toBe(true)
+    }
+
+    expect(doc.summary().nodeCount).toBe(initialCount + 10)
+
+    for (let index = 0; index < 10; index += 1) {
+      expect(doc.undo()).toBe(true)
+      expect(doc.summary().nodeCount).toBe(initialCount + 9 - index)
+    }
+
+    expect(doc.canUndo()).toBe(false)
+    expect(doc.summary().nodeCount).toBe(initialCount)
+    expect(doc.nodeComponents('crate')).toBeDefined()
+  })
+
+  it('增量更新保留未涉及节点的对象与组件引用', () => {
+    const doc = createDocument()
+    const before = doc.store.getState()
+    const crateBefore = before.nodesById.crate
+    const worldBefore = before.nodesById.world
+
+    doc.apply({
+      expectedRevision: 'rev_0',
+      commands: [{ op: 'add', parentId: 'world', node: newNode }],
+    })
+
+    const afterAdd = doc.store.getState()
+    expect(afterAdd.nodesById.crate).toBe(crateBefore)
+    expect(afterAdd.nodesById.crate?.components).toBe(crateBefore?.components)
+    expect(afterAdd.nodesById.world).toBe(worldBefore)
+
+    doc.apply({
+      expectedRevision: doc.revision,
+      commands: [
+        { op: 'patch', id: 'crate-new', components: { geometry: { properties: { args: [2, 1, 1] } } } },
+      ],
+    })
+
+    const afterPatch = doc.store.getState()
+    expect(afterPatch.nodesById.crate).toBe(crateBefore)
+    expect(afterPatch.nodesById.crate?.components).toBe(crateBefore?.components)
+  })
+
   it('刷新后能从 storage 恢复文档', () => {
     const storage = createMemoryStorage()
     const first = createDocument(storage)
@@ -205,6 +263,41 @@ describe('createAiDocument', () => {
     expect(second.restore()).toBe(true)
     expect(second.nodeComponents('crate-new')).toBeDefined()
     expect(second.revision).toBe('rev_1')
+  })
+
+  it('旧版快照（无 version 字段）可迁移恢复', () => {
+    const storage = createMemoryStorage({
+      'test-doc': JSON.stringify({ prefab: createPrefabFixture(), revision: 'rev_3' }),
+    })
+    const doc = createDocument(storage)
+    expect(doc.restore()).toBe(true)
+    expect(doc.revision).toBe('rev_3')
+    expect(doc.nodeComponents('crate')).toBeDefined()
+  })
+
+  it('高于当前版本的快照被拒绝且不覆盖当前文档', () => {
+    const storage = createMemoryStorage({
+      'test-doc': JSON.stringify({ version: 99, prefab: createPrefabFixture(), revision: 'rev_9' }),
+    })
+    const doc = createDocument(storage)
+    expect(doc.restore()).toBe(false)
+    expect(doc.revision).toBe('rev_0')
+    expect(doc.nodeComponents('crate')).toBeDefined()
+  })
+
+  it('缺少迁移步骤时拒绝旧快照', () => {
+    const storage = createMemoryStorage({
+      legacy: JSON.stringify({ prefab: createPrefabFixture(), revision: 'rev_2' }),
+    })
+    const doc = createAiDocument({
+      prefab: createPrefabFixture(),
+      registry: () => registry,
+      storage,
+      storageKey: 'legacy',
+      migrations: [],
+    })
+    expect(doc.restore()).toBe(false)
+    expect(doc.revision).toBe('rev_0')
   })
 
   it('损坏的存档不覆盖当前文档', () => {

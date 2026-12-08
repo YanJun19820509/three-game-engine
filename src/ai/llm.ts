@@ -62,6 +62,10 @@ export function loadLlmConfig(storage: StorageLike | undefined = defaultStorage(
   }
 }
 
+/**
+ * 写入模型配置。
+ * 注意：apiKey 会以明文存进 localStorage，仅适合本地开发；面板上已提示该风险。
+ */
 export function saveLlmConfig(
   config: LlmConfig,
   storage: StorageLike | undefined = defaultStorage(),
