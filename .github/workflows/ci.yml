@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run test
+
+      # 能力清单由组件注册表生成，必须与仓库一致（docs/ai/runtime-data-rules.md 第 9 节）
+      - run: npm run rules:check
+
+      - run: npm run build
+
+      # E2E 需要本机 Chrome 与真实 GPU（见 playwright.config.ts），不在 CI 中运行
